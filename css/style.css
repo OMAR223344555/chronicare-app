@@ -457,7 +457,7 @@ body {
 .more-btn {
     border: 0;
     background: none;
-    color: #94a3b8;
+    color: #64748b;
     font-size: 16px;
     cursor: pointer;
     padding: 4px 8px;
@@ -467,6 +467,40 @@ body {
 .more-btn:hover {
     background: #f1f5f9;
     color: #0c2340;
+}
+
+/* Table row call-to-action (e.g. doctor "Open records"): a real button,
+   not ghost text, so it reads as clickable in both themes */
+.row-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1.5px solid #b9cde0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #0c2340;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.row-cta:hover {
+    background: #0c2340;
+    border-color: #0c2340;
+    color: #ffffff;
+}
+
+.row-cta:focus-visible {
+    outline: 2px solid #0891b2;
+    outline-offset: 2px;
+}
+
+.row-cta:active {
+    transform: scale(0.96);
 }
 
 .table-footer {
@@ -1047,8 +1081,10 @@ html.dark .records-table td { border-bottom-color: #1b2c40; color: #b3c2d4; }
 html.dark .records-table td strong { color: #e6eef7; }
 html.dark .records-table tbody tr:hover { background: #16283c; }
 html.dark .file-icon { background: rgba(34,211,238,.12); color: #67e8f9; }
-html.dark .more-btn { color: #6f849c; }
+html.dark .more-btn { color: #8ea2b8; }
 html.dark .more-btn:hover { background: #1a2c42; color: #e6eef7; }
+html.dark .row-cta { background: #16283c; border-color: #33506d; color: #7dd8f0; }
+html.dark .row-cta:hover { background: #22d3ee; border-color: #22d3ee; color: #06202b; }
 html.dark .bg-cyan-100 { background-color: rgba(34,211,238,.14); }
 html.dark .text-cyan-800 { color: #67e8f9; }
 html.dark .bg-cyan-200 { background-color: rgba(34,211,238,.22); }

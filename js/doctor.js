@@ -263,7 +263,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <td>${p.hasNew
                     ? `<span class="bg-cyan-100 text-cyan-800 text-xs font-bold px-2.5 py-1 rounded-full">${T('st.newFiles')}</span>`
                     : `<span class="bg-slate-100 text-slate-500 text-xs font-bold px-2.5 py-1 rounded-full">${T('st.upToDate')}</span>`}</td>
-                <td><button type="button" class="more-btn open-patient-btn" data-id="${p.id}">${T('dp.openRecords')}</button></td>
+                <td><button type="button" class="row-cta open-patient-btn" data-id="${p.id}">${T('dp.openRecords')}</button></td>
             </tr>`).join(''))
             || `<tr><td colspan="6" class="text-center text-slate-400 py-8">${T('dp.noMatch')}</td></tr>`;
 
