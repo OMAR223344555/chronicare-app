@@ -195,6 +195,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function renderPending() {
         const list = document.getElementById('pendingDoctorsList');
+        if (!list) return; // pending section removed: doctors are created by the admin only
         document.getElementById('pendingCount').textContent = Tp('ad.pendingN', { n: pendingDoctors.length });
         list.innerHTML = pendingDoctors.length ? pendingDoctors.map(d => {
             const key = 'p:' + d.id;
