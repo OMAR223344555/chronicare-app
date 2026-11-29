@@ -754,6 +754,62 @@ document.addEventListener('DOMContentLoaded', async () => {
     const auditSearchInput = document.getElementById('auditSearch');
     if (auditSearchInput) auditSearchInput.addEventListener('input', renderAudit);
 
+
+    // ---- Create doctor account (doctors never self-register) ----
+    (function initCreateDoctor() {
+        const form = document.getElementById('cdForm');
+        const openBtn = document.getElementById('cdOpenBtn');
+        if (!form || !openBtn) return;
+        const result = document.getElementById('cdResult');
+        const $ = id => document.getElementById(id);
+        const toggle = (show) => { form.classList.toggle('hidden', !show); openBtn.classList.toggle('hidden', show); if (show) result.classList.add('hidden'); };
+        openBtn.addEventListener('click', () => { toggle(true); $('cdName').focus(); });
+        $('cdCancelBtn').addEventListener('click', () => { form.reset(); toggle(false); });
+        $('cdGenBtn').addEventListener('click', () => {
+            const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+            const buf = new Uint32Array(10); crypto.getRandomValues(buf);
+            $('cdPassword').value = Array.from(buf, n => chars[n % chars.length]).join('');
+        });
+        $('cdCopyBtn').addEventListener('click', async () => {
+            const text = $('cdResultEmail').textContent + ' / ' + $('cdResultPass').textContent;
+            try { await navigator.clipboard.writeText(text); showToast(T('ad.cdCopied')); } catch (e) { /* user can select the text */ }
+        });
+        let busy = false;
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (busy) return;
+            const payload = {
+                full_name: $('cdName').value.trim(), email: $('cdEmail').value.trim(),
+                specialty: $('cdSpecialty').value.trim(), license_number: $('cdLicense').value.trim(),
+                password: $('cdPassword').value,
+            };
+            busy = true;
+            try {
+                let created = { id: Date.now(), email: payload.email.toLowerCase() };
+                if (apiMode && window.CCApi) {
+                    try { created = await CCApi.post('/admin/users/create_doctor/', payload); }
+                    catch (err) {
+                        const d = err && err.data;
+                        const first = d && typeof d === 'object' && !d.detail ? Object.values(d)[0] : null;
+                        const msg = (first && String(Array.isArray(first) ? first[0] : first)) || (d && d.detail);
+                        showToast(msg && !(window.CCi18n && CCi18n.lang === 'ar') ? String(msg) : T('ad.cdFailed'), 'warn');
+                        return;
+                    }
+                }
+                users.push({ id: created.id, name: payload.full_name, email: created.email || payload.email, role: 'Doctor', detail: `${payload.specialty} \u2022 ${payload.license_number}`, status: 'Active' });
+                auditEvents.unshift({ time: 'just now', user: 'Administrator', action: 'approve', details: Tp('au.dynApprove', { n: nameLabel(payload.full_name) }) });
+                renderUsers(); renderAudit(); renderAnalytics();
+                $('cdResultText').textContent = T('ad.cdDone');
+                $('cdResultEmail').textContent = created.email || payload.email;
+                $('cdResultPass').textContent = payload.password;
+                result.classList.remove('hidden');
+                form.reset(); toggle(false);
+                result.classList.remove('hidden');
+                refreshIcons();
+            } finally { busy = false; }
+        });
+    })();
+
     renderPending();
     renderUsers();
     renderLists();

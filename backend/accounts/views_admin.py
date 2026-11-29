@@ -5,7 +5,7 @@ from rest_framework.response import Response
 
 from accounts.models import User
 from accounts.permissions import IsPlatformAdmin
-from accounts.serializers import UserSerializer
+from accounts.serializers import CreateDoctorSerializer, UserSerializer
 from auditlog.services import log_action, notify
 
 
@@ -21,6 +21,19 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return User.objects.all().order_by("-date_joined")
+
+    @action(detail=False, methods=["post"])
+    def create_doctor(self, request):
+        """Create a doctor account (email + temporary password). The doctor is
+        active at once, because an administrator vouched for them, and must
+        choose their own password at first login."""
+        serializer = CreateDoctorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        log_action(request.user, "approve", target_user=user,
+                   details=f"created doctor account {user.email}")
+        notify(user, "approve", "Your doctor account is ready. Welcome to Chronicare.")
+        return Response(UserSerializer(user).data, status=201)
 
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):

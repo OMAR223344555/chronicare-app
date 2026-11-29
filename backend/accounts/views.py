@@ -15,24 +15,19 @@ from rest_framework.views import APIView
 from auditlog.services import log_action
 
 from .models import PasswordResetToken, User
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from .serializers import ChangePasswordSerializer, LoginSerializer, RegisterSerializer, UserSerializer
 
 
 class RegisterView(APIView):
+    """Public sign-up. Always creates an active patient account."""
     permission_classes = [AllowAny]
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        log_action(user, "register", details=f"New {user.role} account")
+        log_action(user, "register", details="New patient account")
         data = UserSerializer(user).data
-        if user.status == User.Status.PENDING:
-            data["detail"] = (
-                "Doctor account created. It is pending administrator approval; "
-                "you will be able to log in once approved."
-            )
-            return Response(data, status=status.HTTP_201_CREATED)
         token, _ = Token.objects.get_or_create(user=user)
         data["token"] = token.key
         return Response(data, status=status.HTTP_201_CREATED)
@@ -108,34 +103,10 @@ class GoogleLoginView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         full_name = (payload.get("name") or email.split("@")[0]).strip()
-        requested_role = (request.data.get("role") or "patient").strip().lower()
         user = User.objects.filter(email__iexact=email).first()
         if user is None:
-            if requested_role == User.Role.DOCTOR:
-                # Doctors always need admin approval, however they register:
-                # create the account pending and hand out no token.
-                user = User(
-                    username=email,
-                    email=email,
-                    full_name=full_name,
-                    role=User.Role.DOCTOR,
-                    status=User.Status.PENDING,
-                )
-                user.set_unusable_password()
-                user.save()
-                log_action(user, "register", details="New doctor account via Google")
-                return Response(
-                    {"detail": "Doctor account created. It is pending administrator approval; "
-                               "you can sign in once approved.",
-                     "code": "account_pending"},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-            if requested_role == User.Role.ADMIN:
-                return Response(
-                    {"detail": "No account is registered for this Google email.",
-                     "code": "no_account"},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
+            # A new Google email is always a patient. Doctors are created by
+            # an administrator; admins are created manually.
             user = User(
                 username=email,
                 email=email,
@@ -145,13 +116,7 @@ class GoogleLoginView(APIView):
             )
             user.set_unusable_password()
             user.save()
-        elif requested_role in (User.Role.PATIENT, User.Role.DOCTOR, User.Role.ADMIN) and user.role != requested_role:
-            return Response(
-                {"detail": "This Google email is registered as a " + user.role +
-                           ". Pick the matching role and try again.",
-                 "code": "role_mismatch"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            log_action(user, "register", details="New patient account via Google")
         if user.status == User.Status.PENDING:
             return Response(
                 {"detail": "Your doctor account is awaiting administrator approval.",
@@ -166,6 +131,34 @@ class GoogleLoginView(APIView):
             )
         token, _ = Token.objects.get_or_create(user=user)
         log_action(user, "login")
+        return Response({"token": token.key, "user": UserSerializer(user).data})
+
+
+class ChangePasswordView(APIView):
+    """Change your own password (also clears the first-login forced change)."""
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        if not user.check_password(serializer.validated_data["current_password"]):
+            return Response(
+                {"detail": "Current password is incorrect.", "code": "wrong_password"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        new_password = serializer.validated_data["new_password"]
+        if new_password == serializer.validated_data["current_password"]:
+            return Response(
+                {"detail": "Choose a new password that is different from the current one.",
+                 "code": "same_password"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user.set_password(new_password)
+        user.must_change_password = False
+        user.save(update_fields=["password", "must_change_password"])
+        # Sign out every other device; keep this one signed in.
+        Token.objects.filter(user=user).delete()
+        token = Token.objects.create(user=user)
         return Response({"token": token.key, "user": UserSerializer(user).data})
 
 
@@ -251,7 +244,8 @@ class PasswordResetConfirmView(APIView):
             reset.save(update_fields=["used_at"])
             return Response({"detail": "This reset link is invalid or has expired."}, status=status.HTTP_400_BAD_REQUEST)
         user.set_password(password)
-        user.save(update_fields=["password"])
+        user.must_change_password = False
+        user.save(update_fields=["password", "must_change_password"])
         reset.used_at = timezone.now()
         reset.save(update_fields=["used_at"])
         # Force re-login with the new password on all devices.

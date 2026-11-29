@@ -80,7 +80,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@1.82.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./css/style.css?v=81">
+    <link rel="stylesheet" href="./css/style.css?v=82">
 </head>
 
 <body class="portal-luxe bg-slate-100 min-h-screen font-[Inter] antialiased">
@@ -276,7 +276,42 @@
                     </div>
                 </div>
 
-                <!-- Pending doctor verification: the first thing an admin must act on -->
+                <!-- Create doctor account: doctors never self-register -->
+                <section class="um-panel" aria-labelledby="umCreateTitle" id="createDoctorPanel">
+                    <header class="um-panel-head">
+                        <div class="um-panel-title">
+                            <span class="um-panel-icon"><i data-lucide="user-plus"></i></span>
+                            <div>
+                                <h2 id="umCreateTitle" data-i18n="ad.cdTitle">Create doctor account</h2>
+                                <p data-i18n="ad.cdSub">Doctors cannot sign up on their own. Create the account here and share the email and temporary password with the doctor.</p>
+                            </div>
+                        </div>
+                        <button type="button" id="cdOpenBtn" class="um-btn um-btn-solid"><i data-lucide="plus"></i><span data-i18n="ad.cdOpen">New doctor</span></button>
+                    </header>
+                    <form id="cdForm" class="cd-form hidden" autocomplete="off">
+                        <div class="cd-grid">
+                            <input type="text" id="cdName" required maxlength="150" data-i18n-ph="ad.cdName" placeholder="Full name">
+                            <input type="email" id="cdEmail" required data-i18n-ph="ad.cdEmail" placeholder="Doctor email">
+                            <input type="text" id="cdSpecialty" required maxlength="120" data-i18n-ph="ad.cdSpecialty" placeholder="Specialty">
+                            <input type="text" id="cdLicense" required maxlength="60" data-i18n-ph="ad.cdLicense" placeholder="Medical license number">
+                            <div class="cd-pass">
+                                <input type="text" id="cdPassword" required minlength="8" autocomplete="off" data-i18n-ph="ad.cdPassword" placeholder="Temporary password">
+                                <button type="button" id="cdGenBtn" class="um-btn um-btn-ghost" data-i18n="ad.cdGenerate">Generate</button>
+                            </div>
+                        </div>
+                        <div class="cd-actions">
+                            <button type="submit" class="um-btn um-btn-solid" data-i18n="ad.cdSubmit">Create doctor account</button>
+                            <button type="button" id="cdCancelBtn" class="um-btn um-btn-quiet" data-i18n="ad.cdCancel">Cancel</button>
+                        </div>
+                    </form>
+                    <div id="cdResult" class="cd-result hidden" role="status">
+                        <p id="cdResultText"></p>
+                        <div class="cd-cred"><b id="cdResultEmail"></b> <code id="cdResultPass"></code>
+                            <button type="button" id="cdCopyBtn" class="um-btn um-btn-ghost" data-i18n="ad.cdCopy">Copy</button></div>
+                    </div>
+                </section>
+
+                <!-- Pending doctor verification (legacy self-registered doctors) -->
                 <section class="um-panel um-panel-pending" aria-labelledby="umPendingTitle">
                     <header class="um-panel-head">
                         <div class="um-panel-title">
@@ -412,10 +447,10 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="./js/api.js?v=81"></script>
-    <script src="./js/shared.js?v=81"></script>
-    <script src="./js/i18n.js?v=81"></script>
-    <script src="./js/admin.js?v=81"></script>
+    <script src="./js/api.js?v=82"></script>
+    <script src="./js/shared.js?v=82"></script>
+    <script src="./js/i18n.js?v=82"></script>
+    <script src="./js/admin.js?v=82"></script>
 
     <!-- Floating theme + language controls -->
     <div class="fab-stack">

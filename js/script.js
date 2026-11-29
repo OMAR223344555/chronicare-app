@@ -180,7 +180,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ---- Forgot / reset password panels ----
     const forgotBox = document.getElementById('forgot-form-box');
     const resetBox = document.getElementById('reset-form-box');
-    const authPanels = [signInForm, signUpForm, forgotBox, resetBox].filter(Boolean);
+    const forceBox = document.getElementById('force-form-box');
+    const authPanels = [signInForm, signUpForm, forgotBox, resetBox, forceBox].filter(Boolean);
     const showAuthPanel = (panel) => {
         authPanels.forEach(p => p.classList.toggle('hidden', p !== panel));
         if (signInHero) signInHero.classList.remove('hidden');
@@ -293,20 +294,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
-    // Doctor-only registration fields appear when the role is Doctor
-    const signupRole = document.getElementById('signup-role');
-    const doctorFields = document.getElementById('doctor-fields');
-    if (signupRole && doctorFields) {
-        signupRole.addEventListener('change', () => {
-            const isDoctor = signupRole.value === 'doctor';
-            doctorFields.classList.toggle('hidden', !isDoctor);
-            doctorFields.querySelectorAll('input').forEach(i => { i.required = isDoctor; });
-            const note = document.getElementById('doctor-pending-note');
-            if (note) note.classList.toggle('hidden', !isDoctor);
-            refreshIcons();
-        });
-    }
-
     // Role-based landing: patient portal in this page, doctor/admin portals elsewhere
     function landForRole(role) {
         if (role === 'doctor') { window.location.href = './doctor.html'; return; }
@@ -353,7 +340,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-    // Sign-in page notice (pending approval, deactivated, role mismatch)
+    // Sign-in page notice (pending approval, deactivated)
     const signinNotice = document.getElementById('signin-notice');
     function showSigninNotice(en, ar) {
         if (!signinNotice) return;
@@ -365,14 +352,52 @@ document.addEventListener('DOMContentLoaded', async () => {
         'حساب الطبيب هذا في انتظار موافقة المسؤول - يمكنك تسجيل الدخول بعد الموافقة.'];
     const MSG_DEACTIVATED = ['This account has been deactivated. Contact the administrator.',
         'هذا الحساب موقوف. تواصل مع المسؤول.'];
-    const MSG_MISMATCH = ['This email is already registered with a different role - each role needs its own email. Pick the matching role above.',
-        'هذا البريد مسجل بدور مختلف - كل دور يحتاج بريده الخاص. اختر الدور الصحيح من الأعلى.'];
     function showAuthError(err) {
         const code = err && err.data && err.data.code;
         if (err && err.status === 403 && code === 'account_pending') { showSigninNotice(MSG_PENDING[0], MSG_PENDING[1]); return true; }
         if (err && err.status === 403 && code === 'account_deactivated') { showSigninNotice(MSG_DEACTIVATED[0], MSG_DEACTIVATED[1]); return true; }
-        if (err && err.status === 403 && code === 'role_mismatch') { showSigninNotice(MSG_MISMATCH[0], MSG_MISMATCH[1]); return true; }
         return false;
+    }
+
+    // ---- First-login password change (doctor accounts an administrator created) ----
+    let forceTemp = '';
+    function startForcedPasswordChange(tempPassword) {
+        forceTemp = tempPassword || '';
+        const cur = document.getElementById('force-current');
+        if (cur) cur.value = forceTemp;
+        showAuthPanel(forceBox);
+        showToast(CCApi.L('Please choose your own password to continue', 'من فضلك اختر كلمة مرورك الخاصة للمتابعة'), 'info');
+    }
+    const forceBackBtn = document.getElementById('force-back-btn');
+    if (forceBackBtn) forceBackBtn.addEventListener('click', () => {
+        if (window.CCApi) CCApi.clearSession();
+        const f = document.getElementById('force-form'); if (f) f.reset();
+        showAuthPanel(signInForm);
+    });
+    const forceForm = document.getElementById('force-form');
+    if (forceForm) {
+        let forceBusy = false;
+        forceForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (forceBusy) return;
+            const cur = (document.getElementById('force-current') || {}).value || '';
+            const pass = (document.getElementById('force-password') || {}).value || '';
+            const conf = (document.getElementById('force-confirm') || {}).value || '';
+            if (pass !== conf) { showToast(CCApi.L('Passwords do not match', 'كلمتا المرور غير متطابقتين'), 'warn'); return; }
+            if (pass === cur) { showToast(CCApi.L('Choose a password different from the temporary one', 'اختر كلمة مرور مختلفة عن المؤقتة'), 'warn'); return; }
+            forceBusy = true;
+            try {
+                const user = await CCApi.changePassword(cur, pass);
+                forceForm.reset();
+                forceTemp = '';
+                showToast(CCApi.L('Password updated. Welcome!', 'تم تحديث كلمة المرور. أهلاً بك!'), 'success');
+                landForRole(user.role);
+            } catch (err) {
+                const wrong = err && err.data && err.data.code === 'wrong_password';
+                showToast(wrong ? CCApi.L('The temporary password is not correct', 'كلمة المرور المؤقتة غير صحيحة')
+                    : CCApi.L('Could not change the password: ', 'تعذر تغيير كلمة المرور: ') + ((err && err.data && err.data.new_password && err.data.new_password[0]) || (err && err.message) || ''), 'warn');
+            } finally { forceBusy = false; }
+        });
     }
 
     // --- Google Sign-In (GSI) ---
@@ -397,10 +422,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         const handleCredential = async (resp) => {
             if (!resp || !resp.credential) return;
             hideSigninNotice();
-            const roleSel = document.getElementById('signin-role');
-            const wantedRole = roleSel ? roleSel.value : 'patient';
             try {
-                const user = await CCApi.googleLogin(resp.credential, wantedRole);
+                const user = await CCApi.googleLogin(resp.credential);
+                if (user.must_change_password) { startForcedPasswordChange(''); return; }
                 if (user.role !== 'patient') { landForRole(user.role); return; }
                 try {
                     await CCApi.hydratePatient(state, CONDITION_LABELS, CATEGORY_LABELS);
@@ -469,7 +493,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.addEventListener('cc:lang', loadGsi);
     })();
 
-    const signinRole = document.getElementById('signin-role');
     const signinFormEl = document.querySelector('#signin-form-box form');
     if (signinFormEl) {
         let signinBusy = false;
@@ -481,7 +504,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (signinSubmitBtn) signinSubmitBtn.disabled = true;
             try {
                 hideSigninNotice();
-                const role = signinRole ? signinRole.value : 'patient';
                 if (window.CCApi) {
                     const emailEl = document.getElementById('signin-email');
                     const passEl = document.getElementById('signin-password');
@@ -492,11 +514,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                     try {
                         const rememberEl = document.getElementById('signin-remember');
                         const user = await CCApi.login(emailEl ? emailEl.value.trim() : '', passEl ? passEl.value : '', rememberEl ? rememberEl.checked : true);
-                        if (user.role !== role) {
-                            CCApi.clearSession();
-                            showToast(CCApi.L('This account is registered as a ' + user.role + ' - pick the matching role above', 'هذا الحساب مسجل بدور مختلف - اختر الدور الصحيح'), 'warn');
-                            return;
-                        }
+                        // No role picker: the server tells us who this is, and we open their portal.
+                        const role = user.role;
+                        if (user.must_change_password) { startForcedPasswordChange(passEl ? passEl.value : ''); return; }
                         if (role !== 'patient') { landForRole(role); return; }
                         try {
                             await CCApi.hydratePatient(state, CONDITION_LABELS, CATEGORY_LABELS);
@@ -523,7 +543,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         showToast(CCApi.L('Live server unreachable - continuing in demo mode', 'الخادم غير متاح - وضع تجريبي'), 'info');
                     }
                 }
-                landForRole(role);
+                landForRole('patient');
             } finally {
                 signinBusy = false;
                 if (signinSubmitBtn) signinSubmitBtn.disabled = false;
@@ -541,25 +561,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             const signupSubmitBtn = signupFormEl.querySelector('button[type="submit"]');
             if (signupSubmitBtn) signupSubmitBtn.disabled = true;
             try {
-                const role = signupRole ? signupRole.value : 'patient';
                 if (window.CCApi) {
                     const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
-                    const payload = { email: val('signup-email'), password: val('signup-password'), full_name: val('signup-name'), role };
-                    if (role === 'doctor') {
-                        payload.specialty = val('signup-specialty');
-                        payload.license_number = val('signup-license');
-                    }
+                    const payload = { email: val('signup-email'), password: val('signup-password'), full_name: val('signup-name') };
                     try {
                         await CCApi.register(payload);
-                        if (role === 'doctor') {
-                            // Doctors wait for admin approval: back to sign-in, no session.
-                            showAuthPanel(signInForm);
-                            const em = document.getElementById('signin-email');
-                            if (em) em.value = payload.email;
-                            showSigninNotice('Doctor account created. It is pending admin approval - you can sign in here once approved.',
-                                'تم إنشاء حساب الطبيب وهو في انتظار موافقة المسؤول - يمكنك تسجيل الدخول من هنا بعد الموافقة.');
-                            return;
-                        }
                         try {
                             await CCApi.login(payload.email, payload.password);
                             await CCApi.hydratePatient(state, CONDITION_LABELS, CATEGORY_LABELS);
@@ -583,16 +589,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                     }
                 }
                 // Demo mode (no live server): say so clearly instead of faking a saved account
-                if (role === 'doctor') {
-                    showToast(CCApi.L(
-                        'Demo mode - no live server, so nothing is saved. In the live demo, doctor accounts wait for admin approval.',
-                        'وضع تجريبي - لا يوجد خادم، لذا لن يُحفظ الحساب. في النسخة الحية تنتظر حسابات الأطباء موافقة المسؤول.'
-                    ), 'info');
-                    showAuthPanel(signInForm);
-                    showSigninNotice('Doctor account created. It is pending admin approval - you can sign in here once approved.',
-                        'تم إنشاء حساب الطبيب وهو في انتظار موافقة المسؤول - يمكنك تسجيل الدخول من هنا بعد الموافقة.');
-                    return;
-                }
                 showToast(CCApi.L(
                     'Demo mode - no live server, so nothing is saved. You are browsing the built-in sample data (patient: Maya Hassan).',
                     'وضع تجريبي - لا يوجد خادم، لذا لن يُحفظ الحساب. تتصفح البيانات التجريبية المدمجة (المريضة: مايا حسن).'

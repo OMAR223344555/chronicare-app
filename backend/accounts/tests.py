@@ -38,41 +38,105 @@ class AuthTests(APITestCase):
         self.assertEqual(r.data["role"], "patient")
         self.assertEqual(r.data["status"], "active")
 
-    def test_doctor_registers_pending_and_cannot_login_until_approved(self):
+    def test_register_ignores_role_and_always_creates_patient(self):
         r = self.client.post("/api/auth/register/", {
-            "email": "d@example.com", "full_name": "Doc One",
-            "password": "secret123", "role": "doctor",
-            "specialty": "Endocrinology", "license_number": "EG-1",
+            "email": "sneaky@example.com", "full_name": "Sneaky",
+            "password": "secret123", "role": "admin",
+            "specialty": "Cardiology", "license_number": "EG-1",
         }, format="json")
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
-        self.assertNotIn("token", r.data)
+        u = User.objects.get(email="sneaky@example.com")
+        self.assertEqual(u.role, "patient")
+        self.assertEqual(u.status, "active")
+        self.assertEqual(u.specialty, "")
+        self.assertFalse(u.must_change_password)
 
-        r = self.client.post("/api/auth/login/", {
-            "email": "d@example.com", "password": "secret123",
-        }, format="json")
-        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
-
-        # admin approves -> login works
+    def test_admin_creates_doctor_who_must_change_password(self):
         admin = make_user("a@example.com", "secret123", User.Role.ADMIN)
         auth(self.client, admin)
-        doctor = User.objects.get(email="d@example.com")
-        r = self.client.post(f"/api/admin/users/{doctor.pk}/approve/")
-        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        r = self.client.post("/api/admin/users/create_doctor/", {
+            "email": "Doc@Example.com", "full_name": "Doc One",
+            "password": "Temp12345", "specialty": "Endocrinology", "license_number": "EG-1",
+        }, format="json")
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual(r.data["role"], "doctor")
         self.assertEqual(r.data["status"], "active")
+        self.assertTrue(r.data["must_change_password"])
+        self.assertNotIn("password", r.data)
 
+        # doctor logs in with the temporary password: allowed, flagged
         self.client.credentials()
         r = self.client.post("/api/auth/login/", {
-            "email": "d@example.com", "password": "secret123",
-        }, format="json")
+            "email": "doc@example.com", "password": "Temp12345"}, format="json")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
-        self.assertIn("token", r.data)
+        self.assertEqual(r.data["user"]["role"], "doctor")
+        self.assertTrue(r.data["user"]["must_change_password"])
+        self.client.credentials(HTTP_AUTHORIZATION="Token " + r.data["token"])
 
-    def test_doctor_requires_specialty_and_license(self):
-        r = self.client.post("/api/auth/register/", {
-            "email": "d2@example.com", "full_name": "Doc Two",
-            "password": "secret123", "role": "doctor",
-        }, format="json")
+        # everything except me / change-password / logout is locked
+        r = self.client.get("/api/notifications/")
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(r.data["code"], "password_change_required")
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, status.HTTP_200_OK)
+
+        # wrong current password and unchanged password are refused
+        r = self.client.post("/api/auth/change-password/", {
+            "current_password": "nope", "new_password": "Brand-new-1"}, format="json")
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        r = self.client.post("/api/auth/change-password/", {
+            "current_password": "Temp12345", "new_password": "Temp12345"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        r = self.client.post("/api/auth/change-password/", {
+            "current_password": "Temp12345", "new_password": "short"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+
+        r = self.client.post("/api/auth/change-password/", {
+            "current_password": "Temp12345", "new_password": "Brand-new-1"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        self.assertFalse(r.data["user"]["must_change_password"])
+        self.client.credentials(HTTP_AUTHORIZATION="Token " + r.data["token"])
+        self.assertEqual(self.client.get("/api/notifications/").status_code, status.HTTP_200_OK)
+
+        # old password is dead, new one works
+        self.client.credentials()
+        r = self.client.post("/api/auth/login/", {
+            "email": "doc@example.com", "password": "Temp12345"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_401_UNAUTHORIZED)
+        r = self.client.post("/api/auth/login/", {
+            "email": "doc@example.com", "password": "Brand-new-1"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertFalse(r.data["user"]["must_change_password"])
+
+    def test_create_doctor_is_admin_only_and_validated(self):
+        payload = {"email": "d3@example.com", "full_name": "Doc Three",
+                   "password": "Temp12345", "specialty": "Cardiology", "license_number": "L-3"}
+        patient = make_user("p@example.com", "secret123")
+        auth(self.client, patient)
+        r = self.client.post("/api/admin/users/create_doctor/", payload, format="json")
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        self.client.credentials()
+        r = self.client.post("/api/admin/users/create_doctor/", payload, format="json")
+        self.assertEqual(r.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        admin = make_user("a@example.com", "secret123", User.Role.ADMIN)
+        auth(self.client, admin)
+        r = self.client.post("/api/admin/users/create_doctor/", dict(payload, license_number=""), format="json")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        r = self.client.post("/api/admin/users/create_doctor/", dict(payload, password="short"), format="json")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        r = self.client.post("/api/admin/users/create_doctor/", dict(payload, email="P@example.com"), format="json")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)  # email already used
+        self.assertFalse(User.objects.filter(email="d3@example.com").exists())
+
+    def test_password_reset_clears_forced_change(self):
+        u = make_user("d4@example.com", "Temp12345", User.Role.DOCTOR, must_change_password=True)
+        from .models import PasswordResetToken
+        t = PasswordResetToken.objects.create(user=u)
+        r = self.client.post("/api/auth/password-reset/confirm/", {
+            "token": str(t.token), "password": "Another-pass-1"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        u.refresh_from_db()
+        self.assertFalse(u.must_change_password)
 
     def test_login_rejects_bad_password(self):
         make_user("p@example.com", "secret123")

@@ -66,7 +66,8 @@ Django models map to the same ERD table names via `Meta.db_table`.
 
 - `accounts` - custom `User` with `role` (patient / doctor / admin) and
   `status` (pending / active / deactivated). Patients self-register active;
-  doctors register as PENDING until an admin approves them. Token auth,
+  doctors never self-register: an admin creates them with a temporary
+  password (`must_change_password`) and they must change it at first login. Token auth,
   admin user-management endpoints, verified-doctor list.
 - `records` - admin-managed `Category` and `Condition`; `MedicalFile` upload
   (PDF/JPG/PNG) with metadata, search/filter, archive/restore, download,
@@ -82,7 +83,9 @@ Django models map to the same ERD table names via `Meta.db_table`.
 
 ## Endpoint map (all under /api/)
 
-- `POST auth/register/` - sign up (patient active, doctor pending)
+- `POST auth/register/` - public sign-up, always a patient (any role sent is ignored)
+- `POST auth/change-password/` - `{current_password, new_password}`; clears the first-login lock
+- `POST admin/users/create_doctor/` - admin only: create an active doctor with a temporary password
 - `POST auth/login/` - returns `{token, user}`; `POST auth/logout/`;
   `GET auth/me/`
 - `GET/POST categories/`, `GET/POST conditions/` (admin writes)

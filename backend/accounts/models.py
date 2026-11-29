@@ -13,7 +13,8 @@ class User(AbstractUser):
     """Single users table with a role column, per the project design.
 
     - Patients self-register and are active immediately.
-    - Doctors register as PENDING until an administrator approves them.
+    - Doctors never self-register: an administrator creates the account with
+      a temporary password and the doctor must change it at first login.
     - Admins are created manually (createsuperuser / seed script).
     """
 
@@ -37,6 +38,9 @@ class User(AbstractUser):
     # Doctor-only fields, filled at registration and checked by the admin.
     specialty = models.CharField(max_length=120, blank=True)
     license_number = models.CharField(max_length=60, blank=True)
+    # True for doctor accounts an admin created with a temporary password:
+    # the doctor must choose their own password before using anything else.
+    must_change_password = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.full_name or self.username} ({self.role})"

@@ -236,9 +236,18 @@ window.CCApi = (function () {
         return d.user;
     }
 
-    async function googleLogin(credential, role) {
-        const d = await post('/auth/google/', { credential: credential, role: role || 'patient' });
+    async function googleLogin(credential) {
+        const d = await post('/auth/google/', { credential: credential });
         setSession(d.token, d.user, true); // Google sign-in always stays signed in
+        return d.user;
+    }
+
+    // First-login forced change (admin-created doctors) or any password change.
+    // Keeps the session in the same storage the login used.
+    async function changePassword(current, next) {
+        const remember = !!localStorage.getItem(LS_TOK);
+        const d = await post('/auth/change-password/', { current_password: current, new_password: next });
+        setSession(d.token, d.user, remember);
         return d.user;
     }
 
@@ -625,7 +634,7 @@ window.CCApi = (function () {
         base, setBase, token, user, hasSession, clearSession, withRetry, reconnectLoop, L,
         req, get, post, patch, all, ping,
         adminStats: () => refs.adminStats || null,
-        login, googleLogin, register, logout, openFile,
+        login, googleLogin, changePassword, register, logout, openFile,
         hydratePatient, hydrateDoctor, hydrateAdmin,
         toRecord, toShare, uploadFile, testTypeId, allCategoryIds, populateShareForm,
         liveNotifs, refreshNotifs, markAllNotifsRead,

@@ -64,9 +64,10 @@ Every user has a **role**:
 - **Patient** - owns records, uploads files, enters lab results, shares with
   doctors, can revoke sharing.
 - **Doctor** - sees only records patients shared with them, and can write
-  notes on shared files. New doctors register as *pending* and cannot sign in
-  until an admin approves them.
-- **Admin** - approves doctors, activates/deactivates accounts, manages
+  notes on shared files. Doctors cannot sign up: an admin creates
+  the account (email + temporary password) and the doctor must choose their
+  own password at first sign-in.
+- **Admin** - creates doctor accounts, activates/deactivates accounts, manages
   categories, conditions and lab reference ranges, and reads the audit log.
 
 *Analogy: key cards in a hotel - a guest card opens one room, staff cards

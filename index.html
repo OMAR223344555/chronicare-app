@@ -78,7 +78,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Stylesheet -->
-    <link rel="stylesheet" href="./css/style.css?v=81">
+    <link rel="stylesheet" href="./css/style.css?v=82">
 </head>
 
 <body class="sidebar-luxe bg-slate-100 min-h-screen font-[Inter] antialiased">
@@ -281,21 +281,6 @@
                         </div>
 
 
-                        <!-- ROLE (demo routing: doctor/admin open their own portals) -->
-                        <div class="relative">
-                            <i data-lucide="user-check" class="w-5 h-5 absolute left-4 top-4 text-[#0c2340]"></i>
-
-                            <select id="signin-role"
-                                class="auth-input w-full pl-12 pr-8 py-4 text-sm text-[#0c2340] bg-slate-50 border border-slate-200 rounded-2xl appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                <option value="patient" data-i18n="auth.rolePatient">Sign in as: Patient</option>
-                                <option value="doctor" data-i18n="auth.roleDoctor">Sign in as: Doctor</option>
-                                <option value="admin" data-i18n="auth.roleAdmin">Sign in as: Administrator</option>
-                            </select>
-
-                            <i data-lucide="chevron-down" class="w-4 h-4 absolute right-4 top-4 pointer-events-none text-[#0c2340]"></i>
-                        </div>
-
-
                         <!-- BUTTON -->
                         <button type="submit"
                             class="w-full bg-[#0c2340] hover:bg-blue-900 text-white font-semibold py-4 rounded-full flex items-center justify-center gap-3 shadow-lg transition">
@@ -415,37 +400,6 @@
                         </div>
 
 
-                        <!-- ROLE -->
-                        <div class="relative">
-                            <i data-lucide="user-check" class="w-5 h-5 absolute left-4 top-4 text-[#0c2340]"></i>
-
-                            <select id="signup-role" class="auth-input w-full pl-12 pr-8 py-3.5 text-sm text-[#0c2340] bg-slate-50 border border-slate-200 rounded-2xl appearance-none">
-                                <option value="patient" data-i18n="auth.rolePatient">Patient</option>
-                                <option value="doctor" data-i18n="auth.roleDoctor">Doctor</option>
-                            </select>
-
-                            <i data-lucide="chevron-down" class="w-4 h-4 absolute right-4 top-4 pointer-events-none text-[#0c2340]"></i>
-                        </div>
-
-
-                        <!-- DOCTOR-ONLY FIELDS (shown when role = Doctor) -->
-                        <div id="doctor-fields" class="hidden space-y-3">
-                            <div class="relative">
-                                <i data-lucide="stethoscope" class="w-5 h-5 absolute left-4 top-4 text-[#0c2340]"></i>
-                                <input type="text" id="signup-specialty" placeholder="Specialty (e.g. Cardiology)" data-i18n-ph="auth.specialtyPh"
-                                    class="auth-input w-full pl-12 pr-4 py-3.5 text-sm bg-slate-50 border border-slate-200 rounded-2xl">
-                            </div>
-                            <div class="relative">
-                                <i data-lucide="badge-check" class="w-5 h-5 absolute left-4 top-4 text-[#0c2340]"></i>
-                                <input type="text" id="signup-license" placeholder="Medical license number" data-i18n-ph="auth.licensePh"
-                                    class="auth-input w-full pl-12 pr-4 py-3.5 text-sm bg-slate-50 border border-slate-200 rounded-2xl">
-                            </div>
-                            <p id="doctor-pending-note" class="hidden text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3" data-i18n="auth.pendingNote">
-                                Doctor accounts stay pending until an administrator verifies your license. You will be able to sign in after approval.
-                            </p>
-                        </div>
-
-
                         <!-- TERMS -->
                         <div class="flex items-start gap-2 text-xs text-slate-600 pt-2">
                             <input type="checkbox" id="terms" class="mt-0.5 w-4 h-4 accent-cyan-700 bg-white border-slate-300 rounded" required>
@@ -541,6 +495,45 @@
                     </form>
                     <p class="text-center text-sm text-slate-600 pt-2">
                         <button type="button" id="reset-back-btn"
+                            class="text-blue-700 font-bold hover:underline" data-i18n="auth.backToSignIn">Back to sign in</button>
+                    </p>
+                </div>
+
+                <!-- FIRST-LOGIN PASSWORD CHANGE (doctor accounts created by an administrator) -->
+                <div id="force-form-box" class="w-full max-w-md mx-auto space-y-5 hidden">
+                    <div class="text-center">
+                        <img src="./img/logo-transparent.png" alt="change password image" class="signin-image">
+                        <h2 class="text-3xl font-extrabold text-[#0c2340]" data-i18n="auth.forceTitle">Choose your own password</h2>
+                        <p class="text-sm text-slate-600 mt-3" data-i18n="auth.forceSub">Your account was created by an administrator with a temporary password. Choose a new password to continue.</p>
+                    </div>
+                    <form id="force-form" class="space-y-4">
+                        <div class="relative">
+                            <input type="password" id="force-current" required autocomplete="current-password"
+                                class="peer w-full border border-slate-300 rounded-xl px-4 pt-5 pb-2 focus:outline-none focus:border-blue-700">
+                            <label for="force-current"
+                                class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 transition-all peer-focus:top-3 peer-focus:text-xs peer-focus:text-blue-700 peer-valid:top-3 peer-valid:text-xs"
+                                data-i18n="auth.forceCurrent">Temporary password</label>
+                        </div>
+                        <div class="relative">
+                            <input type="password" id="force-password" required minlength="8" autocomplete="new-password"
+                                class="peer w-full border border-slate-300 rounded-xl px-4 pt-5 pb-2 focus:outline-none focus:border-blue-700">
+                            <label for="force-password"
+                                class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 transition-all peer-focus:top-3 peer-focus:text-xs peer-focus:text-blue-700 peer-valid:top-3 peer-valid:text-xs"
+                                data-i18n="auth.resetNewPassword">New Password</label>
+                        </div>
+                        <div class="relative">
+                            <input type="password" id="force-confirm" required minlength="8" autocomplete="new-password"
+                                class="peer w-full border border-slate-300 rounded-xl px-4 pt-5 pb-2 focus:outline-none focus:border-blue-700">
+                            <label for="force-confirm"
+                                class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 transition-all peer-focus:top-3 peer-focus:text-xs peer-focus:text-blue-700 peer-valid:top-3 peer-valid:text-xs"
+                                data-i18n="auth.confirmPassword">Confirm Password</label>
+                        </div>
+                        <button type="submit"
+                            class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-4 rounded-full transition"
+                            data-i18n="auth.forceSave">Save and continue</button>
+                    </form>
+                    <p class="text-center text-sm text-slate-600 pt-2">
+                        <button type="button" id="force-back-btn"
                             class="text-blue-700 font-bold hover:underline" data-i18n="auth.backToSignIn">Back to sign in</button>
                     </p>
                 </div>
@@ -1466,10 +1459,10 @@
         }, (function () { try { return (localStorage.getItem('cc-api-token') || sessionStorage.getItem('cc-api-token')) ? 20000 : 1500; } catch (e) { return 1500; } })());
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="./js/api.js?v=81"></script>
-    <script src="./js/shared.js?v=81"></script>
-    <script src="./js/i18n.js?v=81"></script>
-    <script src="./js/script.js?v=81"></script>
+    <script src="./js/api.js?v=82"></script>
+    <script src="./js/shared.js?v=82"></script>
+    <script src="./js/i18n.js?v=82"></script>
+    <script src="./js/script.js?v=82"></script>
 
     <!-- Floating theme + language controls -->
     <div class="fab-stack">
